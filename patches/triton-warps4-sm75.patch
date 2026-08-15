@@ -1,0 +1,25 @@
+--- a/sageattention/triton/attn_qk_int8_per_block.py
++++ b/sageattention/triton/attn_qk_int8_per_block.py
+@@ -178,7 +178,7 @@
+         h_qo, num_kv_groups,
+         BLOCK_M=BLOCK_M, BLOCK_N=BLOCK_N, HEAD_DIM=HEAD_DIM_K,  
+         STAGE=stage, RETURN_LSE=return_lse,
+-        num_warps=4 if head_dim == 64 else 8,
++        num_warps=4,
+         num_stages=3 if head_dim == 64 else 4)
+ 
+-    return o, lse
+\ No newline at end of file
++    return o, lse
+--- a/sageattention/triton/attn_qk_int8_per_block_causal.py
++++ b/sageattention/triton/attn_qk_int8_per_block_causal.py
+@@ -169,7 +169,7 @@
+         BLOCK_M=BLOCK_M, BLOCK_N=BLOCK_N, HEAD_DIM=HEAD_DIM_K,  
+         STAGE=stage,  
+         RETURN_LSE=return_lse,
+-        num_warps=4 if head_dim == 64 else 8,
++        num_warps=4,
+         num_stages=4)
+ 
+     return o, lse
+\ No newline at end of file
