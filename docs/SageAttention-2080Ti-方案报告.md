@@ -136,6 +136,26 @@ Triton 路线到顶后，转向编译 Turing 专用 CUDA 内核 fork（150608692
 
 `启动ComfyUI.bat` = `main.py --auto-launch --use-sage-attention`；venv 内为自编译的 sageattention 2.1.2（Turing fork），sm75 分派：短序列 → sm75_short CUDA 内核，长序列 → qattn int8 CUDA 内核。
 
+## 7.6 第五轮：NVIDIA Sol-Attn 适配尝试（2026-08-16，结论：不可行，根因已定位）
+
+应用户要求尝试将 NVIDIA Sol-Attn（视频注意力在线稀疏化，[ComfyUI-sol-attn](https://github.com/Saganaki22/ComfyUI-sol-attn) 封装）适配 sm_75。该插件官方最低要求 SM86 且强制 bf16。
+
+**突破口（部分成立）**：
+
+- bf16 dot 在 sm75 的 Triton 上无法编译（MLIR 报错），但 fp16/int8 dot 正常 → 绕过架构门 + 将 4 处硬编码 bf16 张量改为跟随输入 dtype（`preprocess.py`×3、`quant.py`×1），fp16 路径打通
+- 精确模式（tau=-100）对 fp32 参考 cos=0.999999，**生产模式速度 S8192 达 4.1x（fp16）/ 4.4x（int8_qk）vs SDPA**——比 50 系官方数字还猛
+
+**为何最终否决（与 sage 同一堵墙）**：
+
+- 快配置下出现 1~20% 跨进程偶发灾难性块损坏（同输入进程内确定、跨进程随机，cos 掉到 0.16~0.9）
+- 逐层定位：autotune 的 num_warps=8 配置是主犯（剔除后 20%→2~6%），但 w4s1/w2s1 仍有 1~6% 残余；最终确认竞态在内核的**标量化精确块压实循环**（`for _ in range(tl.sum(exact))` + `tl.min(exact_offsets)`）——标量归约用于循环控制在 Turing 上误编译，普通版与 int8 版内核同构、同病
+- **w1s1 是唯一完全正确的配置（4 轮共 350+ 次扫描零失败），但速度 0.31x（比 SDPA 慢 3 倍）**，失去全部意义
+- 修复需要重写内核的循环压实结构以消除标量归约（工作量等同重写内核），而本卡已有正确的 CUDA sage 方案（1.9x 稠密）——投入产出不成比例
+
+**最终结论不变**：2080 Ti 的注意力加速正确答案 = 第四轮落地的自编译 CUDA sage 内核；Sol-Attn 与 triton sage 在 Turing 上共享同一种编译器病（跨 warp 归约误编译），这不是配置能绕开的。
+
+**证据**：`sol_probe_dtypes.py`（dtype 能力）、`sol_sm75_spike.py`（4.1x 初测）、`sol_determinism.py`（四轮扫描）、`sol_diag*.py`（定位）、`sol-check/`（含 sm75 修改的插件源码副本）。
+
 ## 8. 局限与回退
 
 - cu130 的收益中 torch 版本与 kitchen CUDA 后端是叠加变量，未进一步拆分；画质未做 cu130 vs cu128 对照（同种子下两者都应走确定性 SDPA，风险低）
