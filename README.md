@@ -88,6 +88,10 @@ set TORCH_CUDA_ARCH_LIST=7.5 && python setup.py bdist_wheel
 - Triton 补丁只修正确性不修速度；长序列加速必须用 CUDA wheel
 - `_sm75_short_sdpa_v2`（<1024 短序列内核）随包构建，短序列走它/SDPA 差异不大
 
+## 相关项目
+
+- [sol-attn-sm75](https://github.com/WuP1ao0/sol-attn-sm75) — Sol-Attn 在 sm_75 的可靠纯 torch 实现（姊妹项目；官方 Triton 内核在 Turing 上平台级不可靠的根因分析与解决全程见其中交接文档）
+
 ## 致谢与来源
 
 - [thu-ml/SageAttention](https://github.com/thu-ml/SageAttention)（原版，Apache 2.0）
